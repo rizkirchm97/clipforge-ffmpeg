@@ -1,0 +1,44 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    runs-on: ubuntu-22.04
+    steps:
+      # v6+: this repository uses SHA-256 object IDs.
+      - uses: actions/checkout@v6
+      - name: Fetch and verify sources
+        run: scripts/fetch-sources.sh
+      - name: Checksum mismatch is rejected
+        run: test/test-fetch.sh
+      - name: Pack sources (LGPL source offer)
+        run: tar -cJf sources.tar.xz README.md LICENSE versions.env scripts test sources
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sources
+          path: sources.tar.xz
+          if-no-files-found: error
+
+  fixtures:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test tool (distro ffmpeg, never shipped)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: test/make-fixtures.sh fixtures
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixtures
+          path: fixtures/
+          if-no-files-found: error
