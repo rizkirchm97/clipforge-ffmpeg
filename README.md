@@ -16,7 +16,7 @@ Exact versions, official download URLs and SHA256 checksums are in [`versions.en
 
 - The build scripts in this repository: BSD-2-Clause, see [`LICENSE`](LICENSE).
 - The resulting FFmpeg binaries: **GNU LGPL v2.1 or later**. Each release lists every component and its license in `THIRD_PARTY.json`.
-- `test/fonts/PlusJakartaSans-ExtraBold.ttf`: SIL Open Font License 1.1, see [`test/fonts/OFL.txt`](test/fonts/OFL.txt).
+- `test/fonts/PlusJakartaSans-ExtraBold.ttf`: SIL Open Font License 1.1, see [`test/OFL-PlusJakartaSans.txt`](test/OFL-PlusJakartaSans.txt).
 
 ## Source code offer (LGPL)
 

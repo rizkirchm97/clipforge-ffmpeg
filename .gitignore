@@ -1,3 +1,5 @@
 sources/
 fixtures/
 sources.tar.xz
+build/
+dist/

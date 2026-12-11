@@ -42,3 +42,35 @@ jobs:
           name: fixtures
           path: fixtures/
           if-no-files-found: error
+
+  linux-x64:
+    needs: fixtures
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build tools, plus libva and libdrm headers (the only system libraries ffmpeg links)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential nasm ninja-build \
+            pkg-config cmake gperf python3 libva-dev libdrm-dev
+      - uses: actions/download-artifact@v4
+        with:
+          name: fixtures
+          path: fixtures
+      - name: Build
+        run: ./build.sh linux-x64
+      - name: Verify
+        run: ./verify.sh dist/linux-x64 fixtures
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-linux-x64
+          path: build/linux-x64/*.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux-x64
+          path: dist/linux-x64/
+          if-no-files-found: error

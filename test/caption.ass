@@ -1,5 +1,5 @@
 [Script Info]
-; Burn-in test for libass (subtitles filter). Font: test/fonts/PlusJakartaSans-ExtraBold.ttf (OFL-1.1).
+; Burn-in test for libass (subtitles filter). Font: test/fonts/PlusJakartaSans-ExtraBold.ttf (OFL-1.1, license in test/OFL-PlusJakartaSans.txt).
 ScriptType: v4.00+
 PlayResX: 1080
 PlayResY: 1920

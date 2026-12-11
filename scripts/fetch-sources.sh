@@ -15,7 +15,7 @@ sha256() {
 }
 
 mkdir -p "$dest"
-for name in $SOURCES; do
+for name in $SOURCES ${TOOLS:-}; do
 	url_var="${name}_URL" sum_var="${name}_SHA256" file_var="${name}_FILE"
 	url="${!url_var:?$name: no URL}"
 	want="${!sum_var:?$name: no SHA256}"
