@@ -125,3 +125,39 @@ jobs:
           dist/windows-x64/ffmpeg-x86_64-pc-windows-msvc.exe -hide_banner -loglevel error \
             -f lavfi -i testsrc2=size=1080x1920:rate=30:duration=2 -c:v h264_mf -pix_fmt nv12 mf.mp4
           test -s mf.mp4
+
+  macos:
+    # Both architectures on Apple Silicon; x86_64 is cross-built and verified under Rosetta 2.
+    needs: fixtures
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build tools (Homebrew; build machine only, never linked)
+        run: |
+          brew install bash nasm ninja cmake pkgconf
+          softwareupdate --install-rosetta --agree-to-license || true
+      - uses: actions/download-artifact@v4
+        with:
+          name: fixtures
+          path: fixtures
+      - name: Build arm64
+        run: ./build.sh macos-arm64
+      - name: Verify arm64
+        run: ./verify.sh dist/macos-arm64 fixtures
+      - name: Build x86_64
+        run: ./build.sh macos-x64
+      - name: Verify x86_64 (Rosetta 2)
+        run: ./verify.sh dist/macos-x64 fixtures
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-macos
+          path: build/macos-*/*.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos
+          path: dist/macos-*/
+          if-no-files-found: error

@@ -56,6 +56,14 @@ for bin in "$ffmpeg" "$ffprobe"; do
 			[ -z "$bad" ] || fail "$(basename "$bin") imports unexpected DLLs: $bad"
 			continue
 			;;
+		macos)
+			# otool lists the binary's own install name first only for dylibs; executables list deps only.
+			needed="$(otool -L "$bin" | tail -n +2 | awk '{print $1}')"
+			# Apple system frameworks and libSystem/libc++/libiconv/libz from /usr/lib only (never Homebrew).
+			allowed='^(/System/Library/Frameworks/[A-Za-z0-9]+\.framework/.*|/usr/lib/lib(System\.B|c\+\+\.1|objc\.A|iconv\.2|z\.1|bz2\.1\.0)\.dylib)$'
+			minos="$(otool -l "$bin" | awk '/LC_BUILD_VERSION/{f=1} f&&$1=="minos"{print $2; exit}')"
+			[ "$minos" = "12.0" ] || fail "$(basename "$bin") minimum macOS is '$minos', expected 12.0"
+			;;
 		*) fail "dependency check for $os is not implemented yet" ;;
 	esac
 	bad="$(grep -vE "$allowed" <<<"$needed" || true)"
@@ -72,6 +80,11 @@ case "$os" in
 	macos) required="aac h264_videotoolbox" ;;
 esac
 for enc in $required; do has_encoder "$enc" || fail "missing encoder $enc"; done
+if [ "$os" = macos ]; then
+	"$ffmpeg" -hide_banner -loglevel error -f lavfi -i testsrc2=size=1080x1920:rate=30:duration=1 \
+		-c:v h264_videotoolbox "$tmp/vt.mp4" || fail "h264_videotoolbox encode failed"
+	[ -s "$tmp/vt.mp4" ] || fail "h264_videotoolbox wrote nothing"
+fi
 for enc in libopenh264 libx264 libx265 libx264rgb; do has_encoder "$enc" && fail "forbidden encoder $enc"; done
 filters="$("$ffmpeg" -hide_banner -filters)"
 for f in subtitles ass; do grep -qE "^ [A-Z.]{2,3} $f " <<<"$filters" || fail "missing filter $f"; done

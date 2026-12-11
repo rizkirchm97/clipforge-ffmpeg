@@ -3,6 +3,7 @@
 # Usage: ./build.sh <target>    target: linux-x64 | windows-x64 (macos-arm64, macos-x64 follow)
 # Output: dist/<target>/{ffmpeg,ffprobe}-<triple>[.exe] and buildconf-<target>.txt
 set -euo pipefail
+# Needs bash >= 4 (macOS: Homebrew bash, not /bin/bash 3.2).
 
 target="${1:?usage: build.sh <target>}"
 root="$(cd "$(dirname "$0")" && pwd)"
@@ -53,6 +54,31 @@ case "$target" in
 		CMAKE_CROSS="-DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=$CC -DCMAKE_CXX_COMPILER=$CXX -DCMAKE_RC_COMPILER=$WINDRES -DCMAKE_FIND_ROOT_PATH=$PREFIX"
 		os_pc_modules=""
 		;;
+	macos-arm64 | macos-x64)
+		TARGET_OS=macos
+		arch=${target#macos-}
+		[ "$arch" = x64 ] && arch=x86_64
+		triple=$arch-apple-darwin
+		[ "$arch" = arm64 ] && triple=aarch64-apple-darwin
+		exe=""
+		strip="strip"
+		export MACOSX_DEPLOYMENT_TARGET=12.0
+		export CC="clang -arch $arch" CXX="clang++ -arch $arch"
+		cflags="$cflags -arch $arch -mmacosx-version-min=12.0"
+		# libass uses CoreText for system fonts, so no Fontconfig/Expat.
+		libs="ZLIB FREETYPE FRIBIDI HARFBUZZ LIBASS DAV1D"
+		os_flags="--enable-videotoolbox --enable-audiotoolbox --enable-coreimage --enable-appkit --enable-coretext"
+		extra_ldflags="-arch $arch -mmacosx-version-min=12.0"
+		extra_libs="-lc++"
+		ffmpeg_cross="--arch=$arch --cc=clang --cxx=clang++"
+		host_arch="$(uname -m)"
+		if [ "$host_arch" != "$arch" ]; then
+			ffmpeg_cross="$ffmpeg_cross --enable-cross-compile --target-os=darwin"
+			CONFIGURE_HOST="--host=$arch-apple-darwin"
+			CMAKE_CROSS="-DCMAKE_OSX_ARCHITECTURES=$arch"
+		fi
+		os_pc_modules=""
+		;;
 	*)
 		echo "unknown target: $target" >&2
 		exit 2
@@ -88,6 +114,30 @@ chmod +x "$work/tools/bin/meson"
 export PATH="$work/tools/bin:$PATH"
 echo "meson $(meson --version)"
 
+if [ "$TARGET_OS" = macos ] && [ -n "$CONFIGURE_HOST" ]; then
+	MESON_CROSS="$work/meson-cross.ini"
+	cat > "$MESON_CROSS" <<-EOF
+		[binaries]
+		c = ['clang', '-arch', '$arch']
+		cpp = ['clang++', '-arch', '$arch']
+		ar = 'ar'
+		strip = 'strip'
+		nasm = 'nasm'
+		pkg-config = 'pkg-config'
+
+		[built-in options]
+		c_args = [$(printf "'%s', " $CFLAGS)]
+		cpp_args = [$(printf "'%s', " $CXXFLAGS)]
+		c_link_args = ['-arch', '$arch', '-mmacosx-version-min=12.0']
+		cpp_link_args = ['-arch', '$arch', '-mmacosx-version-min=12.0']
+
+		[host_machine]
+		system = 'darwin'
+		cpu_family = 'x86_64'
+		cpu = 'x86_64'
+		endian = 'little'
+	EOF
+fi
 if [ "$TARGET_OS" = windows ]; then
 	MESON_CROSS="$work/meson-cross.ini"
 	cat > "$MESON_CROSS" <<-EOF
