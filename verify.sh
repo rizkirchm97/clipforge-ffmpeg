@@ -67,6 +67,10 @@ for bin in "$ffmpeg" "$ffprobe"; do
 		*) fail "dependency check for $os is not implemented yet" ;;
 	esac
 	bad="$(grep -vE "$allowed" <<<"$needed" || true)"
+	if [ -n "$bad" ] && [ "$os" = macos ]; then
+		# Name the symbols that pulled each library in, to find the culprit.
+		for lib in $bad; do nm -m "$bin" | grep "from $(basename "$lib" .dylib | sed 's/^lib//')" | head -n 5 >&2 || true; done
+	fi
 	[ -z "$bad" ] || fail "$(basename "$bin") links unexpected libraries: $bad"
 done
 pass "dynamic dependencies: $(tr '\n' ' ' <<<"$needed")"
