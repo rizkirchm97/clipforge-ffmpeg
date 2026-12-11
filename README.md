@@ -25,7 +25,19 @@ Every GitHub Release of this repository includes `sources.tar.xz`: the exact ups
 ## Rebuild
 
 ```sh
-scripts/fetch-sources.sh   # downloads every source and verifies its SHA256
+scripts/fetch-sources.sh        # downloads every source and verifies its SHA256
+scripts/verify-signatures.sh    # checks upstream GPG signatures (FFmpeg, libass, FreeType, Expat, zlib)
+./build.sh <target>             # linux-x64 | windows-x64 | macos-arm64 | macos-x64 -> dist/<target>/
+./verify.sh dist/<target> <fixtures-dir>
 ```
 
-Per-target build and verification scripts are added as the build is brought up; see the workflow in `.github/workflows/build.yml`.
+Signer keys are in [`keys/`](keys); each is pinned by its fingerprint in `versions.env`. Sources whose authors publish no signature are pinned by SHA256 only (`THIRD_PARTY.json` records which).
+
+## Checking a release
+
+```sh
+sha256sum -c SHA256SUMS
+gh attestation verify ffmpeg-x86_64-unknown-linux-gnu -R rizkirchm97/clipforge-ffmpeg
+```
+
+The attestation proves the file was built by this repository's workflow from a specific commit.
