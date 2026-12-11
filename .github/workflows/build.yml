@@ -74,3 +74,54 @@ jobs:
           name: dist-linux-x64
           path: dist/linux-x64/
           if-no-files-found: error
+
+  windows-x64:
+    # Cross-compiled with Ubuntu's mingw-w64; 24.04 for its newer Windows headers (GCC 13).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build tools and the mingw-w64 cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential nasm ninja-build \
+            pkg-config cmake gperf python3 mingw-w64
+      - name: Build
+        run: ./build.sh windows-x64
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-windows-x64
+          path: build/windows-x64/*.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows-x64
+          path: dist/windows-x64/
+          if-no-files-found: error
+
+  verify-windows-x64:
+    # The binaries must run on real Windows, not just link.
+    needs: [fixtures, windows-x64]
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: fixtures
+          path: fixtures
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-windows-x64
+          path: dist/windows-x64
+      - name: Verify
+        run: ./verify.sh dist/windows-x64 fixtures
+      - name: Media Foundation encoder works on the runner
+        run: |
+          dist/windows-x64/ffmpeg-x86_64-pc-windows-msvc.exe -hide_banner -loglevel error \
+            -f lavfi -i testsrc2=size=1080x1920:rate=30:duration=2 -c:v h264_mf -pix_fmt nv12 mf.mp4
+          test -s mf.mp4

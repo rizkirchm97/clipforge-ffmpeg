@@ -18,6 +18,10 @@ case "$ffmpeg" in
 	*) echo "FAIL: no ffmpeg-<triple> in $dist" >&2; exit 1 ;;
 esac
 
+# Windows may only have "python" (and a non-working "python3" store stub).
+py=python3
+"$py" -c '' 2>/dev/null || py=python
+
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -42,6 +46,15 @@ for bin in "$ffmpeg" "$ffprobe"; do
 			needed="$(readelf -d "$bin" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p')"
 			# glibc (incl. its dynamic loader) plus libva/libdrm for VA-API.
 			allowed='^(libc\.so\.6|libm\.so\.6|libpthread\.so\.0|libdl\.so\.2|ld-linux-x86-64\.so\.2|libva(-drm)?\.so\.[0-9]+|libdrm\.so\.[0-9]+)$'
+			;;
+		windows)
+			needed="$("$py" "$root/scripts/pe-imports.py" "$bin" | tr -d '\r')"
+			# Windows system DLLs only; no mingw runtime (libgcc, libstdc++, libwinpthread) or any lib*.dll.
+			allowed='^(kernel32|user32|gdi32|advapi32|bcrypt|ole32|oleaut32|shell32|shlwapi|ws2_32|msvcrt|ucrtbase|api-ms-win-[a-z0-9-]+|mfplat|mf|mfreadwrite|mfuuid|dwrite|d3d11|dxgi|psapi|crypt32|secur32|ntdll|version|winmm|propsys)\.dll$'
+			needed_lc="$(tr '[:upper:]' '[:lower:]' <<<"$needed")"
+			bad="$(grep -vE "$allowed" <<<"$needed_lc" || true)"
+			[ -z "$bad" ] || fail "$(basename "$bin") imports unexpected DLLs: $bad"
+			continue
 			;;
 		*) fail "dependency check for $os is not implemented yet" ;;
 	esac
