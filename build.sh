@@ -67,7 +67,7 @@ case "$target" in
 		cflags="$cflags -arch $arch -mmacosx-version-min=12.0"
 		# libass uses CoreText for system fonts, so no Fontconfig/Expat.
 		libs="ZLIB FREETYPE FRIBIDI HARFBUZZ LIBASS DAV1D"
-		os_flags="--enable-videotoolbox --enable-audiotoolbox --enable-coreimage --enable-appkit --enable-coretext"
+		os_flags="--enable-videotoolbox --enable-audiotoolbox --enable-coreimage --enable-appkit"
 		extra_ldflags="-arch $arch -mmacosx-version-min=12.0"
 		extra_libs="-lc++"
 		ffmpeg_cross="--arch=$arch --cc=clang --cxx=clang++"
@@ -210,7 +210,8 @@ unpack FFMPEG
 	--enable-libass --enable-libfreetype --enable-libharfbuzz --enable-libfribidi \
 	--enable-libdav1d --enable-zlib \
 	$os_flags > "$work/ffmpeg-configure.log" 2>&1 || {
-	tail -n 40 ffbuild/config.log >&2
+	tail -n 40 ffbuild/config.log >&2 2>/dev/null || true
+	tail -n 20 "$work/ffmpeg-configure.log" >&2
 	exit 1
 }
 make -j "$JOBS" > "$work/ffmpeg-make.log" 2>&1 || {
